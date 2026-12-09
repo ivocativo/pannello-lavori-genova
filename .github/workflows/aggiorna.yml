@@ -20,9 +20,9 @@ jobs:
   aggiorna:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -67,17 +67,29 @@ jobs:
           git push
 
       - name: Pubblica il sito
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: sito
 
-      - uses: actions/deploy-pages@v4
+      # Il 7 dicembre questo passo e' fallito con "trovati 0 artefatti" subito
+      # dopo un caricamento riuscito: un disservizio momentaneo di GitHub, che
+      # la loro stessa azione suggerisce di riprovare. Ora riprova da solo.
+      - uses: actions/deploy-pages@v5
+        id: pubblica
+        continue-on-error: true
+
+      - name: Riprova la pubblicazione se e' andata storta
+        if: steps.pubblica.outcome == 'failure'
+        uses: actions/deploy-pages@v5
 
       # Se la mail non parte il pannello e' comunque aggiornato: un problema di
       # posta non deve far risultare fallito tutto l'aggiornamento.
       - name: Manda il riepilogo (il lunedi', o a richiesta)
         continue-on-error: true
-        if: ${{ github.event_name == 'schedule' || inputs.manda_email }}
+        # always(): il 7 dicembre il riepilogo del lunedi' non e' partito solo
+        # perche' la pubblicazione era caduta un passo prima. Le due cose non
+        # c'entrano nulla fra loro.
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.manda_email) }}
         env:
           EMAIL_MITTENTE: ${{ secrets.EMAIL_MITTENTE }}
           # Se esiste EMAIL_PASSWORD_2 si usa quella: e' la password per le app
